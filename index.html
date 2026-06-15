@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Check-In — Goal Coaching</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-top: #1B1F2E;
+    --bg-bottom: #313955;
+    --paper: #F6F1E7;
+    --paper-text: #2A2823;
+    --paper-text-muted: #6E6B62;
+    --accent-amber: #E3A857;
+    --accent-amber-deep: #C98A3A;
+    --accent-sage: #8FAE92;
+    --text-light: #EDE8DD;
+    --text-muted: #A6A4B5;
+    --font-display: 'Fraunces', serif;
+    --font-body: 'Manrope', sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-body);
+    color: var(--text-light);
+    min-height: 100vh;
+    background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  #app { width: 100%; max-width: 560px; }
+
+  .screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    animation: fade-in 0.5s ease;
+  }
+  .screen.active { display: flex; }
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .display { font-family: var(--font-display); line-height: 1.25; }
+  h1.display { font-size: clamp(28px, 5vw, 38px); margin: 18px 0 12px; font-weight: 600; }
+
+  .lede {
+    font-size: 17px; color: var(--text-muted); max-width: 440px;
+    margin: 0 auto 20px; line-height: 1.6;
+  }
+
+  .mode-note {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 14px 18px;
+    font-size: 14px;
+    color: var(--text-muted);
+    max-width: 440px;
+    margin-bottom: 28px;
+    line-height: 1.5;
+  }
+
+  .btn {
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 16px;
+    padding: 14px 32px;
+    border-radius: 100px;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn:focus-visible { outline: 2px solid var(--accent-amber); outline-offset: 3px; }
+  .btn-primary {
+    background: var(--accent-amber);
+    color: #2A1F0E;
+    box-shadow: 0 6px 20px rgba(227,168,87,0.35);
+  }
+  .btn-primary:hover:not(:disabled) { box-shadow: 0 8px 24px rgba(227,168,87,0.5); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--accent-sage);
+    border: 1.5px solid var(--accent-sage);
+  }
+
+  /* Orb */
+  .orb {
+    width: 84px; height: 84px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #F4CC8A, var(--accent-amber-deep) 75%);
+    box-shadow: 0 0 30px rgba(227,168,87,0.35);
+    margin: 8px auto 4px;
+    position: relative;
+    animation: breathe 4.5s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .orb.speaking { animation: speak-pulse 0.9s ease-in-out infinite; }
+  .orb.thinking {
+    animation: think-pulse 1.6s ease-in-out infinite;
+    background: radial-gradient(circle at 35% 30%, #DCEADD, var(--accent-sage) 75%);
+  }
+  .orb.listening::before, .orb.listening::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    border: 2px solid var(--accent-sage);
+    opacity: 0;
+    animation: ripple 1.6s ease-out infinite;
+  }
+  .orb.listening::after { animation-delay: 0.8s; }
+
+  @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+  @keyframes speak-pulse {
+    0%,100% { transform: scale(1); box-shadow: 0 0 30px rgba(227,168,87,0.4); }
+    50% { transform: scale(1.12); box-shadow: 0 0 56px rgba(227,168,87,0.75); }
+  }
+  @keyframes think-pulse {
+    0%,100% { transform: scale(1); box-shadow: 0 0 22px rgba(143,174,146,0.35); }
+    50% { transform: scale(1.05); box-shadow: 0 0 40px rgba(143,174,146,0.6); }
+  }
+  @keyframes ripple { 0% { transform: scale(0.9); opacity: 0.5; } 100% { transform: scale(1.9); opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .orb, .orb.speaking, .orb.thinking, .orb.listening::before, .orb.listening::after, .screen { animation: none; }
+  }
+
+  /* Progress track */
+  .progress-track { display: flex; gap: 6px; margin-bottom: 8px; }
+  .progress-track .seg {
+    width: 28px; height: 4px; border-radius: 2px;
+    background: rgba(255,255,255,0.12);
+    transition: background 0.3s ease;
+  }
+  .progress-track .seg.filled { background: var(--accent-amber); }
+
+  .step-label {
+    font-size: 13px; color: var(--text-muted);
+    letter-spacing: 0.08em; text-transform: uppercase;
+    margin: 0 0 16px;
+  }
+
+  /* Card */
+  .card {
+    background: var(--paper);
+    color: var(--paper-text);
+    border-radius: 20px;
+    padding: 26px 26px;
+    width: 100%;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    margin: 16px 0;
+    transition: opacity 0.25s ease;
+  }
+  .card.is-loading { opacity: 0.55; }
+  .coach-text {
+    font-size: clamp(19px, 3.6vw, 23px);
+    margin: 0 0 16px;
+    font-weight: 500;
+  }
+  .icon-btn {
+    background: rgba(143,174,146,0.18);
+    color: var(--accent-amber-deep);
+    border: none;
+    border-radius: 100px;
+    padding: 8px 16px;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .icon-btn:hover { background: rgba(143,174,146,0.32); }
+  .icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Answer area */
+  .answer-area {
+    display: flex; gap: 10px; width: 100%;
+    align-items: flex-end; margin-bottom: 6px;
+  }
+  textarea#answer-input {
+    flex: 1;
+    font-family: var(--font-body);
+    font-size: 16px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.06);
+    color: var(--text-light);
+    resize: vertical;
+    min-height: 64px;
+  }
+  textarea#answer-input:focus { outline: 2px solid var(--accent-amber); border-color: transparent; }
+  textarea::placeholder { color: var(--text-muted); }
+  textarea:disabled { opacity: 0.5; }
+
+  .mic-btn {
+    width: 52px; height: 52px; border-radius: 50%;
+    border: none; background: var(--accent-sage);
+    font-size: 22px; cursor: pointer; flex-shrink: 0;
+    transition: background 0.2s ease, transform 0.15s ease;
+  }
+  .mic-btn:hover:not(:disabled) { transform: scale(1.05); }
+  .mic-btn.listening { background: var(--accent-amber); animation: speak-pulse 0.9s ease-in-out infinite; }
+  .mic-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .mic-btn:focus-visible { outline: 2px solid var(--accent-amber); outline-offset: 3px; }
+
+  .hint { font-size: 13px; color: var(--text-muted); min-height: 18px; margin: 0 0 10px; line-height: 1.5; }
+  .hint.error { color: #E3A0A0; }
+
+  /* Summary */
+  .summary-card { text-align: left; }
+  .summary-item { margin-bottom: 16px; }
+  .summary-item:last-child { margin-bottom: 0; }
+  .summary-label {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--paper-text-muted); margin: 0 0 4px; font-weight: 700;
+  }
+  .summary-value { margin: 0; font-size: 16px; line-height: 1.5; white-space: pre-wrap; }
+
+  .consideration-card { background: var(--accent-sage); color: #1E2D20; text-align: left; }
+  .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; margin: 0 0 8px; opacity: 0.65; }
+  .consideration-card .display { font-size: 19px; margin: 0; line-height: 1.55; font-weight: 500; }
+
+  @media (max-width: 420px) {
+    .card { padding: 20px; }
+    .btn { padding: 13px 26px; }
+  }
+</style>
+</head>
+<body>
+<main id="app">
+
+  <!-- GREETING -->
+  <section class="screen active" id="screen-greeting">
+    <div class="orb" id="orb-greeting"></div>
+    <h1 class="display">Good to see you.</h1>
+    <p class="lede">This is your goal check-in — six short questions, a couple of minutes, no pressure. Answer in your own words, however feels easiest.</p>
+    <div class="mode-note">
+      The coach will read each question aloud and adapt as you go. You can type your answer, or tap the microphone and just talk — whichever feels more natural right now.
+    </div>
+    <button class="btn btn-primary" id="btn-start" type="button">Begin check-in</button>
+    <p class="hint error" id="greeting-status" aria-live="polite"></p>
+  </section>
+
+  <!-- QUESTION -->
+  <section class="screen" id="screen-question">
+    <div class="progress-track" id="progress-track" aria-hidden="true"></div>
+    <p class="step-label" id="step-label">Step 1 of 6</p>
+    <div class="orb" id="orb-question"></div>
+    <div class="card" id="question-card">
+      <p class="coach-text display" id="coach-text" aria-live="polite"></p>
+      <button class="icon-btn" id="btn-replay" type="button" aria-label="Replay question audio">🔊 Replay</button>
+    </div>
+    <div class="answer-area">
+      <textarea id="answer-input" placeholder="Type your answer here, or tap the mic to speak…" aria-label="Your answer"></textarea>
+      <button class="mic-btn" id="btn-mic" type="button" aria-label="Speak your answer">🎤</button>
+    </div>
+    <p class="hint" id="mic-hint" aria-live="polite"></p>
+    <button class="btn btn-primary" id="btn-next" type="button" disabled>Continue</button>
+    <button class="btn btn-secondary" id="btn-retry" type="button" style="display:none; margin-top:10px;">Try again</button>
+  </section>
+
+  <!-- SUMMARY -->
+  <section class="screen" id="screen-summary">
+    <div class="orb" id="orb-summary"></div>
+    <h1 class="display">Here's what I'm hearing</h1>
+    <div class="card summary-card" id="summary-content"></div>
+    <div class="card consideration-card">
+      <p class="eyebrow">One thing to consider</p>
+      <p id="consideration-text" class="display"></p>
+    </div>
+    <button class="btn btn-secondary" id="btn-restart" type="button">Start a new check-in</button>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  const TOTAL_QUESTIONS = 6;
+  let turn = 0; // 1..6 = question number currently shown
+  let apiHistory = []; // messages array sent to /api/coach
+  let currentQuestionText = '';
+
+  // --- DOM refs ---
+  const screens = {
+    greeting: document.getElementById('screen-greeting'),
+    question: document.getElementById('screen-question'),
+    summary: document.getElementById('screen-summary')
+  };
+  const orbGreeting = document.getElementById('orb-greeting');
+  const orbQuestion = document.getElementById('orb-question');
+  const orbSummary = document.getElementById('orb-summary');
+  const questionCard = document.getElementById('question-card');
+  const coachText = document.getElementById('coach-text');
+  const stepLabel = document.getElementById('step-label');
+  const answerInput = document.getElementById('answer-input');
+  const btnStart = document.getElementById('btn-start');
+  const btnNext = document.getElementById('btn-next');
+  const btnReplay = document.getElementById('btn-replay');
+  const btnMic = document.getElementById('btn-mic');
+  const btnRetry = document.getElementById('btn-retry');
+  const micHint = document.getElementById('mic-hint');
+  const greetingStatus = document.getElementById('greeting-status');
+  const progressTrack = document.getElementById('progress-track');
+
+  for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+    const seg = document.createElement('div');
+    seg.className = 'seg';
+    progressTrack.appendChild(seg);
+  }
+
+  function showScreen(name) {
+    Object.keys(screens).forEach(function (k) { screens[k].classList.remove('active'); });
+    screens[name].classList.add('active');
+  }
+
+  function setOrbState(s) {
+    [orbGreeting, orbQuestion, orbSummary].forEach(function (orb) {
+      if (!orb) return;
+      orb.classList.remove('speaking', 'listening', 'thinking');
+      if (s === 'speaking') orb.classList.add('speaking');
+      if (s === 'listening') orb.classList.add('listening');
+      if (s === 'thinking') orb.classList.add('thinking');
+    });
+  }
+
+  function updateProgress() {
+    const segs = progressTrack.querySelectorAll('.seg');
+    segs.forEach(function (seg, i) { seg.classList.toggle('filled', i < turn); });
+  }
+
+  // --- Text to speech (ElevenLabs via serverless proxy, with browser fallback) ---
+  let currentAudio = null;
+
+  function speak(text) {
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    setOrbState('speaking');
+
+    fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    }).then(function (res) {
+      if (!res.ok) throw new Error('tts-unavailable');
+      return res.blob();
+    }).then(function (blob) {
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      currentAudio = audio;
+      audio.onended = function () { setOrbState('idle'); };
+      audio.onerror = function () { setOrbState('idle'); };
+      return audio.play().catch(function () { setOrbState('idle'); });
+    }).catch(function () {
+      fallbackSpeak(text);
+    });
+  }
+
+  function fallbackSpeak(text) {
+    if (!('speechSynthesis' in window)) { setOrbState('idle'); return; }
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.onend = function () { setOrbState('idle'); };
+    utter.onerror = function () { setOrbState('idle'); };
+    speechSynthesis.speak(utter);
+  }
+
+  // --- Speech recognition (browser native) ---
+  const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let micUnavailableMessage = '';
+
+  if (!SpeechRecognitionCtor) {
+    micUnavailableMessage = "Voice input isn't supported in this browser — try Chrome, Edge, or Safari, or just type your answer.";
+  } else if (!window.isSecureContext) {
+    micUnavailableMessage = 'Voice input needs a secure connection (https) and is disabled while testing this file locally. It will work once this is online — for now, just type your answer.';
+  }
+
+  if (micUnavailableMessage) {
+    btnMic.disabled = true;
+    btnMic.title = micUnavailableMessage;
+  } else {
+    recognition = new SpeechRecognitionCtor();
+    recognition.lang = 'en-GB';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    recognition.onresult = function (e) {
+      let transcript = '';
+      for (let i = 0; i < e.results.length; i++) {
+        transcript += e.results[i][0].transcript;
+      }
+      answerInput.value = transcript;
+      btnNext.disabled = transcript.trim().length === 0;
+    };
+    recognition.onstart = function () {
+      btnMic.classList.add('listening');
+      setOrbState('listening');
+      micHint.textContent = 'Listening… tap the mic again to stop.';
+    };
+    recognition.onend = function () {
+      btnMic.classList.remove('listening');
+      setOrbState('idle');
+      micHint.textContent = micUnavailableMessage;
+    };
+    recognition.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        micUnavailableMessage = 'Microphone access was blocked. Check your browser/site permissions (look for a mic icon in the address bar), then try again — or just type your answer.';
+        btnMic.disabled = true;
+        micHint.textContent = micUnavailableMessage;
+      } else {
+        micHint.textContent = "Sorry, I didn't catch that — you can try again or type your answer.";
+      }
+    };
+  }
+
+  btnMic.addEventListener('click', function () {
+    if (!recognition) return;
+    if (btnMic.classList.contains('listening')) {
+      recognition.stop();
+    } else {
+      answerInput.value = '';
+      btnNext.disabled = true;
+      try { recognition.start(); } catch (e) { /* already started */ }
+    }
+  });
+
+  // --- Talking to the coach (Claude API via /api/coach) ---
+  function setBusy(isBusy) {
+    questionCard.classList.toggle('is-loading', isBusy);
+    answerInput.disabled = isBusy;
+    btnNext.disabled = isBusy || answerInput.value.trim().length === 0;
+    btnMic.disabled = isBusy || !!micUnavailableMessage;
+    btnReplay.disabled = isBusy;
+    setOrbState(isBusy ? 'thinking' : 'idle');
+  }
+
+  function showRetry(retryFn, message) {
+    micHint.textContent = '';
+    greetingStatus.textContent = '';
+    const target = (screens.greeting.classList.contains('active')) ? greetingStatus : micHint;
+    target.textContent = message || "Sorry, something went wrong reaching the coach. Check your connection and try again.";
+    target.classList.add('error');
+    btnRetry.style.display = 'inline-block';
+    btnRetry.onclick = function () {
+      btnRetry.style.display = 'none';
+      target.textContent = '';
+      target.classList.remove('error');
+      retryFn();
+    };
+  }
+
+  // Calls /api/coach, pushes the user message, and (on success) the
+  // assistant's JSON reply, onto apiHistory. Returns the parsed reply.
+  function callCoach(userMessageContent) {
+    const historyForThisCall = apiHistory.concat([{ role: 'user', content: userMessageContent }]);
+
+    return fetch('/api/coach', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: historyForThisCall })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) {
+          throw new Error(data && data.error ? data.error : 'Coach request failed');
+        }
+        return data;
+      });
+    }).then(function (data) {
+      apiHistory = historyForThisCall.concat([{ role: 'assistant', content: JSON.stringify(data) }]);
+      return data;
+    });
+  }
+
+  function requestQuestion(promptContent, questionNumber) {
+    setBusy(true);
+    if (!screens.greeting.classList.contains('active')) {
+      btnNext.textContent = 'Thinking…';
+    } else {
+      btnStart.textContent = 'Thinking…';
+      btnStart.disabled = true;
+    }
+
+    callCoach(promptContent).then(function (data) {
+      turn = questionNumber;
+      renderQuestion(data.text || "Sorry, I lost my train of thought — could you tell me a bit more?");
+      setBusy(false);
+      btnNext.textContent = 'Continue';
+      btnStart.textContent = 'Begin check-in';
+    }).catch(function (err) {
+      setBusy(false);
+      btnNext.textContent = 'Continue';
+      btnStart.textContent = 'Begin check-in';
+      btnStart.disabled = false;
+      showRetry(function () { requestQuestion(promptContent, questionNumber); });
+    });
+  }
+
+  function requestSummary(promptContent) {
+    setBusy(true);
+    btnNext.textContent = 'Thinking…';
+
+    callCoach(promptContent).then(function (data) {
+      setBusy(false);
+      showSummary(data);
+    }).catch(function (err) {
+      setBusy(false);
+      btnNext.textContent = 'Continue';
+      showRetry(function () { requestSummary(promptContent); });
+    });
+  }
+
+  // --- Question flow ---
+  function renderQuestion(text) {
+    currentQuestionText = text;
+    coachText.textContent = text;
+    stepLabel.textContent = 'Step ' + turn + ' of ' + TOTAL_QUESTIONS;
+    updateProgress();
+    answerInput.value = '';
+    btnNext.disabled = true;
+    micHint.textContent = micUnavailableMessage;
+    speak(text);
+  }
+
+  answerInput.addEventListener('input', function () {
+    btnNext.disabled = answerInput.value.trim().length === 0;
+  });
+
+  btnNext.addEventListener('click', function () {
+    const val = answerInput.value.trim();
+    if (!val) return;
+
+    if (turn < TOTAL_QUESTIONS) {
+      const next = turn + 1;
+      const prompt = 'My answer: ' + val + '\n\n[Now ask question ' + next + ' of ' + TOTAL_QUESTIONS + '. Respond only with the JSON format described.]';
+      requestQuestion(prompt, next);
+    } else {
+      const prompt = 'My answer: ' + val + '\n\n[All ' + TOTAL_QUESTIONS + ' questions are now answered. Provide the final summary and key consideration as specified.]';
+      requestSummary(prompt);
+    }
+  });
+
+  btnReplay.addEventListener('click', function () {
+    if (currentQuestionText) speak(currentQuestionText);
+  });
+
+  btnStart.addEventListener('click', function () {
+    showScreen('question');
+    const prompt = '[Begin the check-in. Ask question 1 of ' + TOTAL_QUESTIONS + ' — the goal question. Respond only with the JSON format described.]';
+    requestQuestion(prompt, 1);
+  });
+
+  // --- Summary ---
+  function showSummary(data) {
+    showScreen('summary');
+    const c = document.getElementById('summary-content');
+    c.innerHTML = '';
+
+    const recap = (data && Array.isArray(data.recap)) ? data.recap : [];
+    recap.forEach(function (item) {
+      const div = document.createElement('div');
+      div.className = 'summary-item';
+      const label = document.createElement('p');
+      label.className = 'summary-label';
+      label.textContent = item.label || '';
+      const value = document.createElement('p');
+      value.className = 'summary-value';
+      value.textContent = item.value || '';
+      div.appendChild(label);
+      div.appendChild(value);
+      c.appendChild(div);
+    });
+
+    document.getElementById('consideration-text').textContent =
+      (data && data.keyConsideration) ||
+      "Thanks for taking the time to reflect today — that alone is worth something.";
+
+    speak("Here's a quick summary of what we covered, plus one thing worth considering.");
+  }
+
+  document.getElementById('btn-restart').addEventListener('click', function () {
+    turn = 0;
+    apiHistory = [];
+    currentQuestionText = '';
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    if (window.speechSynthesis) { window.speechSynthesis.cancel(); }
+    btnStart.disabled = false;
+    btnStart.textContent = 'Begin check-in';
+    showScreen('greeting');
+  });
+})();
+</script>
+</body>
+</html>
